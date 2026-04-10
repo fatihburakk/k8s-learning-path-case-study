@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-deployment
+  labels:
+    app: k8s
+  namespace: production
+spec:
+  replicas: 5 # 5 adet kopya
+  selector:
+    matchLabels:
+      app: k8s
+  strategy:
+    type: RollingUpdate # Kesintisiz güncelleme stratejisi
+    rollingUpdate:
+      maxUnavailable: 0 # Güncelleme sırasında hiç pod eksilmesin
+      maxSurge: 2 # Aynı anda 2 yeni pod eklenebilir
+  template:
+    metadata:
+      labels:
+        app: k8s
+    spec:
+      containers:
+      - name: k8s
+        image: ozgurozturknet/k8s:v1
+        ports:
+        - containerPort: 80
+        # --- EKLEDİĞİMİZ KAYNAK SINIRLARI ---
+        resources:
+          requests:
+            memory: "128Mi" # Başlangıçta 128MB RAM istiyoruz
+            cpu: "100m"
+          limits:
+            memory: "256Mi" # Max 256MB'a kadar çıkabilir
+            cpu: "200m"
+        # -----------------------------------
+        livenessProbe:
+          httpGet:
+            path: /healthcheck
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 80
+          initialDelaySeconds: 20
+          periodSeconds: 3
+      nodeSelector: # Mühürlü Production Node'una (m02) yönlendirme
+        tier: production
+      tolerations: # Mührü (Taint) kabul etme
+      - key: "tier"
+        operator: "Equal"
+        value: "production"
+        effect: "NoSchedule"
